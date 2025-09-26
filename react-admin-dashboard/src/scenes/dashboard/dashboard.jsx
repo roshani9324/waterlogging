@@ -1,283 +1,255 @@
-import { Box, Button, IconButton, Typography, useTheme } from "@mui/material";
-import { tokens } from "../../theme";
-import { mockTransactions } from "../../data/mockData";
-import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
-import EmailIcon from "@mui/icons-material/Email";
-import PointOfSaleIcon from "@mui/icons-material/PointOfSale";
-import PersonAddIcon from "@mui/icons-material/PersonAdd";
-import TrafficIcon from "@mui/icons-material/Traffic";
-import Header from "../../components/Header";
-import LineChart from "../../components/LineChart";
-import GeographyChart from "../../components/GeographyChart";
-import BarChart from "../../components/BarChart";
-import StatBox from "../../components/StatBox";
-import ProgressCircle from "../../components/ProgressCircle";
+import React, { useEffect, useState } from "react";
+import {
+  Grid,
+  Card,
+  CardContent,
+  Typography,
+  Chip,
+  Button,
+} from "@mui/material";
+import { Line, Bar } from "react-chartjs-2";
+import { database } from "../../Firebase/firebase"; // Your firebase setup
+import { ref, onValue } from "firebase/database";
 
 const Dashboard = () => {
-  const theme = useTheme();
-  const colors = tokens(theme.palette.mode);
+  const [sensors, setSensors] = useState(null);
+  const [alerts, setAlerts] = useState(null);
+  const [dispatch, setDispatch] = useState(null);
+  const [scheduler, setScheduler] = useState(null);
+
+  useEffect(() => {
+    // ---- Sensors ----
+    const sensorRef = ref(database, "sensor_readings");
+    onValue(sensorRef, (snapshot) => {
+      const data = snapshot.val();
+      setSensors(data && Object.keys(data).length ? data : null);
+    });
+
+    // ---- Dispatch ----
+    const dispatchRef = ref(database, "dispatch");
+    onValue(dispatchRef, (snapshot) => {
+      const data = snapshot.val();
+      setDispatch(data && Object.keys(data).length ? data : null);
+    });
+
+    // ---- Scheduler ----
+    const schedulerRef = ref(database, "scheduler");
+    onValue(schedulerRef, (snapshot) => {
+      const data = snapshot.val();
+      setScheduler(data && Object.keys(data).length ? data : null);
+    });
+
+    // ---- Alerts ----
+    onValue(sensorRef, (snapshot) => {
+      const data = snapshot.val() || {};
+      const fullAlerts = Object.fromEntries(
+        Object.entries(data).filter(([_, s]) => s.status === "Full")
+      );
+      setAlerts(Object.keys(fullAlerts).length ? fullAlerts : null);
+    });
+  }, []);
+
+  // ✅ Dummy fallback data
+  const sensorList = sensors || {
+    ESP1: {
+      location_id: "Sector_5_Street_12_ESP1",
+      water_level_cm: 0,
+      status: "Normal",
+    },
+    ESP2: {
+      location_id: "Sector_5_Street_12_ESP2",
+      water_level_cm: 0,
+      status: "Normal",
+    },
+    ESP3: {
+      location_id: "Sector_5_Street_12_ESP3",
+      water_level_cm: 0,
+      status: "Normal",
+    },
+  };
+
+  const dispatchList = dispatch || { None: { assignedTo: "-", status: "-" } };
+
+  const schedulerList = scheduler || {
+    None: { location: "-", date: "-", assignedTo: "-" },
+  };
+
+  const alertsList = alerts || {
+    None: { location_id: "No Active Alerts", status: "Normal" },
+  };
+
+  // ✅ Chart Data
+  const lineChartData = {
+    labels: Object.keys(sensorList),
+    datasets: [
+      {
+        label: "Water Level (cm)",
+        data: Object.values(sensorList).map((s) => s.water_level_cm),
+        fill: true,
+        backgroundColor: "rgba(33, 150, 243, 0.2)",
+        borderColor: "rgba(33, 150, 243, 1)",
+        tension: 0.4,
+      },
+    ],
+  };
+
+  const barChartData = {
+    labels: Object.keys(sensorList),
+    datasets: [
+      {
+        label: "Water Level (cm)",
+        data: Object.values(sensorList).map((s) => s.water_level_cm),
+        backgroundColor: Object.values(sensorList).map((s) =>
+          s.status === "Full" ? "red" : "green"
+        ),
+      },
+    ],
+  };
 
   return (
-    <Box m="20px">
-      {/* HEADER */}
-      <Box display="flex" justifyContent="space-between" alignItems="center">
-        <Header title="DASHBOARD" subtitle="Welcome to your dashboard" />
+    <div style={{ padding: 20 }}>
+      <Typography variant="h4" gutterBottom>
+        Smart Drainage Dashboard
+      </Typography>
 
-        <Box>
-          <Button
-            sx={{
-              backgroundColor: colors.blueAccent[700],
-              color: colors.grey[100],
-              fontSize: "14px",
-              fontWeight: "bold",
-              padding: "10px 20px",
-            }}
-          >
-            <DownloadOutlinedIcon sx={{ mr: "10px" }} />
-            Download Reports
-          </Button>
-        </Box>
-      </Box>
-
-      {/* GRID & CHARTS */}
-      <Box
-        display="grid"
-        gridTemplateColumns="repeat(12, 1fr)"
-        gridAutoRows="140px"
-        gap="20px"
-      >
-        {/* ROW 1 */}
-        <Box
-          gridColumn="span 3"
-          backgroundColor={colors.primary[400]}
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-        >
-          <StatBox
-            title="12,361"
-            subtitle="Emails Sent"
-            progress="0.75"
-            increase="+14%"
-            icon={
-              <EmailIcon
-                sx={{ color: colors.greenAccent[600], fontSize: "26px" }}
-              />
-            }
-          />
-        </Box>
-        <Box
-          gridColumn="span 3"
-          backgroundColor={colors.primary[400]}
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-        >
-          <StatBox
-            title="431,225"
-            subtitle="Sales Obtained"
-            progress="0.50"
-            increase="+21%"
-            icon={
-              <PointOfSaleIcon
-                sx={{ color: colors.greenAccent[600], fontSize: "26px" }}
-              />
-            }
-          />
-        </Box>
-        <Box
-          gridColumn="span 3"
-          backgroundColor={colors.primary[400]}
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-        >
-          <StatBox
-            title="32,441"
-            subtitle="New Clients"
-            progress="0.30"
-            increase="+5%"
-            icon={
-              <PersonAddIcon
-                sx={{ color: colors.greenAccent[600], fontSize: "26px" }}
-              />
-            }
-          />
-        </Box>
-        <Box
-          gridColumn="span 3"
-          backgroundColor={colors.primary[400]}
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-        >
-          <StatBox
-            title="1,325,134"
-            subtitle="Traffic Received"
-            progress="0.80"
-            increase="+43%"
-            icon={
-              <TrafficIcon
-                sx={{ color: colors.greenAccent[600], fontSize: "26px" }}
-              />
-            }
-          />
-        </Box>
-
-        {/* ROW 2 */}
-        <Box
-          gridColumn="span 8"
-          gridRow="span 2"
-          backgroundColor={colors.primary[400]}
-        >
-          <Box
-            mt="25px"
-            p="0 30px"
-            display="flex "
-            justifyContent="space-between"
-            alignItems="center"
-          >
-            <Box>
-              <Typography
-                variant="h5"
-                fontWeight="600"
-                color={colors.grey[100]}
-              >
-                Revenue Generated
+      {/* ---- Summary Cards ---- */}
+      <Grid container spacing={2} marginBottom={2}>
+        <Grid item xs={12} sm={3}>
+          <Card style={{ backgroundColor: "#c8e6c9" }}>
+            <CardContent>
+              <Typography variant="h6">Total Sensors</Typography>
+              <Typography variant="h4">
+                {Object.keys(sensorList).length}
               </Typography>
-              <Typography
-                variant="h3"
-                fontWeight="bold"
-                color={colors.greenAccent[500]}
-              >
-                $59,342.32
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid item xs={12} sm={3}>
+          <Card style={{ backgroundColor: "#ffccbc" }}>
+            <CardContent>
+              <Typography variant="h6">Active Alerts</Typography>
+              <Typography variant="h4">
+                {Object.keys(alertsList).length}
               </Typography>
-            </Box>
-            <Box>
-              <IconButton>
-                <DownloadOutlinedIcon
-                  sx={{ fontSize: "26px", color: colors.greenAccent[500] }}
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid item xs={12} sm={3}>
+          <Card style={{ backgroundColor: "#fff9c4" }}>
+            <CardContent>
+              <Typography variant="h6">Dispatch Tasks</Typography>
+              <Typography variant="h4">
+                {Object.keys(dispatchList).length}
+              </Typography>
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid item xs={12} sm={3}>
+          <Card style={{ backgroundColor: "#b3e5fc" }}>
+            <CardContent>
+              <Typography variant="h6">Scheduled Cleaning</Typography>
+              <Typography variant="h4">
+                {Object.keys(schedulerList).length}
+              </Typography>
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+
+      {/* ---- Sensors ---- */}
+      <Typography variant="h5" gutterBottom>
+        Sensors Status
+      </Typography>
+      <Grid container spacing={2} marginBottom={4}>
+        {Object.entries(sensorList).map(([id, sensor]) => (
+          <Grid item xs={12} sm={4} key={id}>
+            <Card
+              style={{
+                backgroundColor:
+                  sensor.status === "Full" ? "#ffcccb" : "#dcedc8",
+              }}
+            >
+              <CardContent>
+                <Typography variant="h6">{sensor.location_id}</Typography>
+                <Typography>Water Level: {sensor.water_level_cm} cm</Typography>
+                <Chip
+                  label={sensor.status}
+                  color={sensor.status === "Full" ? "error" : "success"}
+                  style={{ marginTop: 10 }}
                 />
-              </IconButton>
-            </Box>
-          </Box>
-          <Box height="250px" m="-20px 0 0 0">
-            <LineChart isDashboard={true} />
-          </Box>
-        </Box>
-        <Box
-          gridColumn="span 4"
-          gridRow="span 2"
-          backgroundColor={colors.primary[400]}
-          overflow="auto"
-        >
-          <Box
-            display="flex"
-            justifyContent="space-between"
-            alignItems="center"
-            borderBottom={`4px solid ${colors.primary[500]}`}
-            colors={colors.grey[100]}
-            p="15px"
-          >
-            <Typography color={colors.grey[100]} variant="h5" fontWeight="600">
-              Recent Transactions
-            </Typography>
-          </Box>
-          {mockTransactions.map((transaction, i) => (
-            <Box
-              key={`${transaction.txId}-${i}`}
-              display="flex"
-              justifyContent="space-between"
-              alignItems="center"
-              borderBottom={`4px solid ${colors.primary[500]}`}
-              p="15px"
-            >
-              <Box>
-                <Typography
-                  color={colors.greenAccent[500]}
-                  variant="h5"
-                  fontWeight="600"
-                >
-                  {transaction.txId}
-                </Typography>
-                <Typography color={colors.grey[100]}>
-                  {transaction.user}
-                </Typography>
-              </Box>
-              <Box color={colors.grey[100]}>{transaction.date}</Box>
-              <Box
-                backgroundColor={colors.greenAccent[500]}
-                p="5px 10px"
-                borderRadius="4px"
-              >
-                ${transaction.cost}
-              </Box>
-            </Box>
-          ))}
-        </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+        ))}
+      </Grid>
 
-        {/* ROW 3 */}
-        <Box
-          gridColumn="span 4"
-          gridRow="span 2"
-          backgroundColor={colors.primary[400]}
-          p="30px"
-        >
-          <Typography variant="h5" fontWeight="600">
-            Campaign
-          </Typography>
-          <Box
-            display="flex"
-            flexDirection="column"
-            alignItems="center"
-            mt="25px"
-          >
-            <ProgressCircle size="125" />
-            <Typography
-              variant="h5"
-              color={colors.greenAccent[500]}
-              sx={{ mt: "15px" }}
-            >
-              $48,352 revenue generated
+      {/* ---- Charts ---- */}
+      <Grid container spacing={2} marginBottom={4}>
+        <Grid item xs={12} sm={6}>
+          <Card style={{ padding: 20 }}>
+            <Typography variant="h6" gutterBottom>
+              Water Level Trends
             </Typography>
-            <Typography>Includes extra misc expenditures and costs</Typography>
-          </Box>
-        </Box>
-        <Box
-          gridColumn="span 4"
-          gridRow="span 2"
-          backgroundColor={colors.primary[400]}
-        >
-          <Typography
-            variant="h5"
-            fontWeight="600"
-            sx={{ padding: "30px 30px 0 30px" }}
+            <Line data={lineChartData} />
+          </Card>
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <Card style={{ padding: 20 }}>
+            <Typography variant="h6" gutterBottom>
+              Water Levels Bar Chart
+            </Typography>
+            <Bar data={barChartData} />
+          </Card>
+        </Grid>
+      </Grid>
+
+      {/* ---- Quick Actions ---- */}
+      <Typography variant="h5" gutterBottom>
+        Quick Actions
+      </Typography>
+      <Grid container spacing={2}>
+        <Grid item xs={12} sm={3}>
+          <Button
+            variant="contained"
+            color="error"
+            fullWidth
+            onClick={() => (window.location.href = "/alerts")}
           >
-            Sales Quantity
-          </Typography>
-          <Box height="250px" mt="-20px">
-            <BarChart isDashboard={true} />
-          </Box>
-        </Box>
-        <Box
-          gridColumn="span 4"
-          gridRow="span 2"
-          backgroundColor={colors.primary[400]}
-          padding="30px"
-        >
-          <Typography
-            variant="h5"
-            fontWeight="600"
-            sx={{ marginBottom: "15px" }}
+            Alerts
+          </Button>
+        </Grid>
+        <Grid item xs={12} sm={3}>
+          <Button
+            variant="contained"
+            color="primary"
+            fullWidth
+            onClick={() => (window.location.href = "/dispatch")}
           >
-            Geography Based Traffic
-          </Typography>
-          <Box height="200px">
-            <GeographyChart isDashboard={true} />
-          </Box>
-        </Box>
-      </Box>
-    </Box>
+            Dispatch
+          </Button>
+        </Grid>
+        <Grid item xs={12} sm={3}>
+          <Button
+            variant="contained"
+            color="secondary"
+            fullWidth
+            onClick={() => (window.location.href = "/scheduler")}
+          >
+            Scheduler
+          </Button>
+        </Grid>
+        <Grid item xs={12} sm={3}>
+          <Button
+            variant="contained"
+            color="success"
+            fullWidth
+            onClick={() => (window.location.href = "/sensor")}
+          >
+            Sensors
+          </Button>
+        </Grid>
+      </Grid>
+    </div>
   );
 };
 

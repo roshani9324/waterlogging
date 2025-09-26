@@ -1,52 +1,120 @@
-import React, { useEffect, useState } from "react";
-import DispatchCard from "../../components/DispatchCard/DispatchCard";
-import { getDispatchTasks } from "../../services/dispatchService";
-
-// If you want to use a real map, you can import GoogleMapReact or Leaflet
-// import GoogleMapReact from 'google-map-react';
+import React, { useState, useEffect } from "react";
+import { database } from "../../Firebase/firebase"; // your Firebase config
+import { ref, onValue, update } from "firebase/database";
+import {
+  Box,
+  Card,
+  CardContent,
+  Typography,
+  Button,
+  Chip,
+} from "@mui/material";
 
 const Dispatch = () => {
-  const [tasks, setTasks] = useState([]);
+  const [dispatchTasks, setDispatchTasks] = useState({});
+  const [sensors, setSensors] = useState({});
 
+  // Fetch sensors data for reference
   useEffect(() => {
-    const data = getDispatchTasks();
-    setTasks(data);
+    const sensorRef = ref(database, "sensor_readings");
+    onValue(sensorRef, (snapshot) => setSensors(snapshot.val() || {}));
   }, []);
 
-  const handleStartDispatch = (id) => {
-    setTasks(
-      tasks.map((task) =>
-        task.id === id ? { ...task, status: "In Progress" } : task
-      )
-    );
+  // Fetch dispatch tasks
+  useEffect(() => {
+    const dispatchRef = ref(database, "dispatch");
+    onValue(dispatchRef, (snapshot) => setDispatchTasks(snapshot.val() || {}));
+  }, []);
+
+  // Assign janitor to a task
+  const assignTask = (taskId, janitorName) => {
+    update(ref(database, `dispatch/${taskId}`), {
+      assigned_to: janitorName,
+      status: "In Progress",
+    });
   };
 
-  return (
-    <div style={{ padding: "20px" }}>
-      <h2>🚚 Dispatch Management</h2>
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        {tasks.map((task) => (
-          <DispatchCard
-            key={task.id}
-            task={task}
-            onStartDispatch={handleStartDispatch}
-          />
-        ))}
-      </div>
+  // Mark task as completed
+  const completeTask = (taskId) => {
+    update(ref(database, `dispatch/${taskId}`), {
+      status: "Completed",
+    });
+  };
 
-      {/* Map placeholder */}
-      <div
-        style={{
-          marginTop: "20px",
-          height: "400px",
-          border: "1px solid black",
-        }}
-      >
-        <p style={{ textAlign: "center", marginTop: "180px" }}>
-          Map will show optimized route here
-        </p>
-      </div>
-    </div>
+  // Auto-create dispatch tasks for sensors with overflow
+  useEffect(() => {
+    Object.entries(sensors).forEach(([id, sensor]) => {
+      if (sensor.status === "Full" && !dispatchTasks[id]) {
+        update(ref(database, `dispatch/${id}`), {
+          task_id: id,
+          location_id: sensor.location_id,
+          assigned_to: "",
+          status: "Pending",
+          created_at: new Date().toISOString(),
+        });
+      }
+    });
+  }, [sensors, dispatchTasks]);
+
+  return (
+    <Box p={3}>
+      <Typography variant="h4" mb={2}>
+        Dispatch Tasks
+      </Typography>
+
+      {Object.keys(dispatchTasks).length === 0 && (
+        <Typography>No active dispatch tasks.</Typography>
+      )}
+
+      {Object.entries(dispatchTasks).map(([id, task]) => (
+        <Card key={id} sx={{ mb: 2 }}>
+          <CardContent>
+            <Typography variant="h6">{task.location_id}</Typography>
+            <Typography>Status: {task.status}</Typography>
+            <Typography>
+              Assigned To: {task.assigned_to || "Not Assigned"}
+            </Typography>
+            <Typography>
+              Created At: {new Date(task.created_at).toLocaleString()}
+            </Typography>
+
+            {task.status === "Pending" && (
+              <Button
+                variant="contained"
+                color="primary"
+                sx={{ mt: 1, mr: 1 }}
+                onClick={() => assignTask(id, "Janitor A")}
+              >
+                Assign Janitor A
+              </Button>
+            )}
+
+            {task.status === "In Progress" && (
+              <Button
+                variant="contained"
+                color="success"
+                sx={{ mt: 1 }}
+                onClick={() => completeTask(id)}
+              >
+                Mark Completed
+              </Button>
+            )}
+
+            <Chip
+              label={task.status}
+              color={
+                task.status === "Completed"
+                  ? "success"
+                  : task.status === "In Progress"
+                  ? "warning"
+                  : "error"
+              }
+              sx={{ ml: 2 }}
+            />
+          </CardContent>
+        </Card>
+      ))}
+    </Box>
   );
 };
 

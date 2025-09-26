@@ -1,196 +1,109 @@
-import React, { useState } from "react";
-import { Tabs, Tab } from "@mui/material";
+import React, { useEffect, useState } from "react";
 import {
+  Grid,
   Card,
   CardContent,
-  CardHeader,
+  Typography,
   Button,
   TextField,
-  IconButton,
-  Typography,
-  Box,
-  Divider,
 } from "@mui/material";
-import { Edit, Delete } from "@mui/icons-material";
+import { database } from "../../Firebase/firebase";
+import { ref, onValue, update } from "firebase/database";
 
-export default function AdminPanel() {
-  const [tab, setTab] = useState(0);
+const AdminPanel = () => {
+  const [sensors, setSensors] = useState({});
+  const [threshold, setThreshold] = useState(18); // default threshold
 
-  // --- Sensors State ---
-  const [sensors, setSensors] = useState([
-    { id: 1, location: "Andheri", status: "Active" },
-    { id: 2, location: "Bandra", status: "Inactive" },
-  ]);
-  const [newSensor, setNewSensor] = useState({
-    location: "",
-    status: "Active",
-  });
+  useEffect(() => {
+    const sensorRef = ref(database, "sensor_readings");
+    onValue(sensorRef, (snapshot) => setSensors(snapshot.val() || {}));
 
-  // --- Users State ---
-  const [users, setUsers] = useState([
-    { id: 1, name: "Admin1", role: "Admin" },
-    { id: 2, name: "Dispatcher1", role: "Dispatcher" },
-  ]);
-  const [newUser, setNewUser] = useState({ name: "", role: "Dispatcher" });
+    const thresholdRef = ref(database, "settings/threshold");
+    onValue(thresholdRef, (snapshot) => {
+      if (snapshot.exists()) setThreshold(snapshot.val());
+    });
+  }, []);
 
-  // --- Config State ---
-  const [threshold, setThreshold] = useState(10);
-  const [serviceProvider, setServiceProvider] = useState("Twilio");
+  // Dummy sensors if no data yet
+  const sensorList = Object.keys(sensors).length
+    ? sensors
+    : {
+        ESP1: {
+          location_id: "Sector_5_Street_12_ESP1",
+          water_level_cm: 0,
+          status: "Normal",
+        },
+        ESP2: {
+          location_id: "Sector_5_Street_12_ESP2",
+          water_level_cm: 0,
+          status: "Normal",
+        },
+        ESP3: {
+          location_id: "Sector_5_Street_12_ESP3",
+          water_level_cm: 0,
+          status: "Normal",
+        },
+      };
 
-  // --- Functions ---
-  const addSensor = () => {
-    if (newSensor.location.trim() === "") return;
-    setSensors([...sensors, { id: Date.now(), ...newSensor }]);
-    setNewSensor({ location: "", status: "Active" });
-  };
-
-  const deleteSensor = (id) => {
-    setSensors(sensors.filter((s) => s.id !== id));
-  };
-
-  const addUser = () => {
-    if (newUser.name.trim() === "") return;
-    setUsers([...users, { id: Date.now(), ...newUser }]);
-    setNewUser({ name: "", role: "Dispatcher" });
-  };
-
-  const deleteUser = (id) => {
-    setUsers(users.filter((u) => u.id !== id));
-  };
-
-  const saveConfig = () => {
-    alert(
-      `Configuration Saved!\nThreshold: ${threshold} cm\nService: ${serviceProvider}`
-    );
+  const handleThresholdChange = () => {
+    const thresholdRef = ref(database, "settings/");
+    update(thresholdRef, { threshold: Number(threshold) });
+    alert("Threshold updated!");
   };
 
   return (
-    <Box className="p-4">
+    <div style={{ padding: 20 }}>
       <Typography variant="h4" gutterBottom>
         Admin Panel
       </Typography>
 
-      {/* Tabs */}
-      <Tabs value={tab} onChange={(e, v) => setTab(v)} sx={{ marginBottom: 2 }}>
-        <Tab label="Sensors" />
-        <Tab label="Users" />
-        <Tab label="Configurations" />
-      </Tabs>
+      {/* Threshold Setting */}
+      <Card style={{ marginBottom: 20, padding: 20 }}>
+        <Typography variant="h6">Set Overflow Threshold (cm)</Typography>
+        <TextField
+          type="number"
+          value={threshold}
+          onChange={(e) => setThreshold(e.target.value)}
+          style={{ marginRight: 10 }}
+        />
+        <Button variant="contained" onClick={handleThresholdChange}>
+          Update
+        </Button>
+      </Card>
 
-      {/* Sensors Tab */}
-      {tab === 0 && (
-        <Card>
-          <CardHeader title="Manage Sensors" />
-          <CardContent>
-            <Box display="flex" gap={2} mb={2}>
-              <TextField
-                label="Location"
-                value={newSensor.location}
-                onChange={(e) =>
-                  setNewSensor({ ...newSensor, location: e.target.value })
-                }
-              />
-              <TextField
-                label="Status"
-                value={newSensor.status}
-                onChange={(e) =>
-                  setNewSensor({ ...newSensor, status: e.target.value })
-                }
-              />
-              <Button variant="contained" onClick={addSensor}>
-                Add Sensor
-              </Button>
-            </Box>
-            <Divider />
-            {sensors.map((sensor) => (
-              <Box
-                key={sensor.id}
-                display="flex"
-                justifyContent="space-between"
-                alignItems="center"
-                mt={2}
-              >
-                <Typography>
-                  {sensor.location} - {sensor.status}
-                </Typography>
-                <IconButton onClick={() => deleteSensor(sensor.id)}>
-                  <Delete color="error" />
-                </IconButton>
-              </Box>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Users Tab */}
-      {tab === 1 && (
-        <Card>
-          <CardHeader title="Manage Users" />
-          <CardContent>
-            <Box display="flex" gap={2} mb={2}>
-              <TextField
-                label="Name"
-                value={newUser.name}
-                onChange={(e) =>
-                  setNewUser({ ...newUser, name: e.target.value })
-                }
-              />
-              <TextField
-                label="Role"
-                value={newUser.role}
-                onChange={(e) =>
-                  setNewUser({ ...newUser, role: e.target.value })
-                }
-              />
-              <Button variant="contained" onClick={addUser}>
-                Add User
-              </Button>
-            </Box>
-            <Divider />
-            {users.map((user) => (
-              <Box
-                key={user.id}
-                display="flex"
-                justifyContent="space-between"
-                alignItems="center"
-                mt={2}
-              >
-                <Typography>
-                  {user.name} - {user.role}
-                </Typography>
-                <IconButton onClick={() => deleteUser(user.id)}>
-                  <Delete color="error" />
-                </IconButton>
-              </Box>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Configurations Tab */}
-      {tab === 2 && (
-        <Card>
-          <CardHeader title="System Configurations" />
-          <CardContent>
-            <Box display="flex" gap={2} mb={2}>
-              <TextField
-                type="number"
-                label="Threshold (cm)"
-                value={threshold}
-                onChange={(e) => setThreshold(e.target.value)}
-              />
-              <TextField
-                label="Service Provider"
-                value={serviceProvider}
-                onChange={(e) => setServiceProvider(e.target.value)}
-              />
-              <Button variant="contained" color="success" onClick={saveConfig}>
-                Save Config
-              </Button>
-            </Box>
-          </CardContent>
-        </Card>
-      )}
-    </Box>
+      {/* Sensors Management */}
+      <Typography variant="h5" gutterBottom>
+        Sensors Status
+      </Typography>
+      <Grid container spacing={2}>
+        {Object.entries(sensorList).map(([id, sensor]) => (
+          <Grid item xs={12} sm={4} key={id}>
+            <Card
+              style={{
+                backgroundColor:
+                  sensor.status === "Full" ? "#ffcccb" : "#dcedc8",
+              }}
+            >
+              <CardContent>
+                <Typography variant="h6">{sensor.location_id}</Typography>
+                <Typography>Water Level: {sensor.water_level_cm} cm</Typography>
+                <Typography>Status: {sensor.status}</Typography>
+                <Button
+                  variant="contained"
+                  color="primary"
+                  size="small"
+                  style={{ marginTop: 10 }}
+                  onClick={() => alert("Assign cleaning team functionality")}
+                >
+                  Assign Team
+                </Button>
+              </CardContent>
+            </Card>
+          </Grid>
+        ))}
+      </Grid>
+    </div>
   );
-}
+};
+
+export default AdminPanel;
